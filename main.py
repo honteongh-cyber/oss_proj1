@@ -1,5 +1,7 @@
 """종스크롤 슈팅 게임. 실행: python main.py"""
+import os
 import sys
+import tempfile
 
 import pygame
 
@@ -13,19 +15,46 @@ from entities import Background, Player, Enemy
 SPAWN_ENEMY = pygame.USEREVENT + 1  # "적을 하나 만들 때가 됐다"는 타이머 이벤트
 
 
-def load_high_score():
-    """HIGHSCORE_FILE 에서 최고 점수를 읽어 돌려준다."""
+def _read_high_score():
     try:
-        with open(HIGHSCORE_FILE, encoding="utf-8") as f:
-            return int(f.read().strip())
-    except (OSError, ValueError):
+        with open(HIGHSCORE_FILE, encoding="utf-8") as file:
+            return int(file.read().strip())
+    except (FileNotFoundError, ValueError):
+        return 0
+
+
+def load_high_score():
+    try:
+        return _read_high_score()
+    except OSError:
         return 0
 
 
 def save_high_score(score):
-    """최고 점수를 HIGHSCORE_FILE 에 저장한다."""
-    with open(HIGHSCORE_FILE, "w", encoding="utf-8") as f:
-        f.write(str(score))
+    """저장 직전에 기록을 다시 확인하고 화면에 표시할 최고 점수를 반환한다."""
+    temp_path = None
+    try:
+        previous = _read_high_score()
+        if previous >= score:
+            return previous
+
+        directory = os.path.dirname(os.path.abspath(HIGHSCORE_FILE))
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=directory, delete=False
+        ) as file:
+            temp_path = file.name
+            file.write(str(score))
+        os.replace(temp_path, HIGHSCORE_FILE)
+        temp_path = None
+    except OSError as error:
+        print(f"Failed to save high score: {error}")
+    finally:
+        if temp_path is not None:
+            try:
+                os.remove(temp_path)
+            except OSError as error:
+                print(f"Failed to remove temporary file: {error}")
+    return score
 
 
 class Game:
@@ -120,8 +149,7 @@ class Game:
         """게임 오버 처리."""
         self.game_over = True
         if self.score > self.high_score:
-            self.high_score = self.score
-            save_high_score(self.high_score)
+            self.high_score = save_high_score(self.score)
     # ---------------- 그리기 ----------------
     def draw_text(self, text, font, color, **position):
         """글자를 화면에 그린다. 예: self.draw_text("Hi", self.font, WHITE, center=(240, 320))"""
