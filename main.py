@@ -5,7 +5,7 @@ import pygame
 
 from settings import (
     WIDTH, HEIGHT, FPS, TITLE, HIGHSCORE_FILE,
-    ENEMY_SPAWN_MS, START_LIVES, SCORE_PER_ENEMY,
+    DIFFICULTY_SPAWN_MS, START_LIVES, SCORE_PER_ENEMY,
     WHITE, YELLOW, RED, HUD_SHADE, GAME_OVER_SHADE,
 )
 from entities import Background, Player, Enemy
@@ -36,7 +36,7 @@ class Game:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 32)
         self.big_font = pygame.font.Font(None, 72)
-        pygame.time.set_timer(SPAWN_ENEMY, ENEMY_SPAWN_MS)
+        self.difficulty = "Normal"
         self.background = Background()
         # 밝은 배경 위에서도 글자가 보이도록 깔아 줄 반투명 어두운 막
         self.hud_shade = pygame.Surface((WIDTH, 44), pygame.SRCALPHA)
@@ -55,6 +55,10 @@ class Game:
         self.enemies = pygame.sprite.Group()
         self.player = Player()
         self.all_sprites.add(self.player)
+        pygame.time.set_timer(SPAWN_ENEMY, 0)
+        pygame.event.clear(SPAWN_ENEMY)
+        if not self.on_title:
+            pygame.time.set_timer(SPAWN_ENEMY, DIFFICULTY_SPAWN_MS[self.difficulty])
         self.score = 0
         self.lives = START_LIVES
         self.game_over = False
@@ -82,7 +86,13 @@ class Game:
     def handle_title_event(self, event):
         """시작 화면의 입력: SPACE 면 새 판 시작, ESC 면 종료. (적 생성·발사 없음)"""
         if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_SPACE:
+            if event.key == pygame.K_1:
+                self.difficulty = "Easy"
+            elif event.key == pygame.K_2:
+                self.difficulty = "Normal"
+            elif event.key == pygame.K_3:
+                self.difficulty = "Hard"
+            elif event.key == pygame.K_SPACE:
                 self.on_title = False
                 self.reset()
             elif event.key == pygame.K_ESCAPE:
@@ -150,11 +160,13 @@ class Game:
         self.screen.blit(self.dark_shade, (0, 0))
         self.draw_text(TITLE, self.big_font, YELLOW, center=(cx, 150))
         self.screen.blit(self.player.image, self.player.image.get_rect(center=(cx, 270)))
+        self.draw_text("1: Easy / 2: Normal / 3: Hard", self.font, WHITE, center=(cx, 335))
+        self.draw_text(f"Selected: {self.difficulty}", self.font, YELLOW, center=(cx, 370))
         controls = ("LEFT / RIGHT : Move", "SPACE : Shoot", "R : Restart", "ESC : Quit")
         for i, line in enumerate(controls):
-            self.draw_text(line, self.font, WHITE, center=(cx, 370 + i * 34))
+            self.draw_text(line, self.font, WHITE, center=(cx, 415 + i * 34))
         if pygame.time.get_ticks() // 500 % 2 == 0:  # 0.5초마다 깜빡임
-            self.draw_text("Press SPACE to start", self.font, YELLOW, center=(cx, 540))
+            self.draw_text("Press SPACE to start", self.font, YELLOW, center=(cx, 570))
 
     def draw_game_over(self):
         """게임 오버 화면. self.game_over 가 True 일 때 draw() 가 부른다."""
